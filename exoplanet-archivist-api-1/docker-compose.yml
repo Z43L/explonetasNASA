@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - NASA_API_KEY=${NASA_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+    depends_on:
+      - vector-db
+
+  vector-db:
+    image: chromadb/chromadb:latest
+    ports:
+      - "8000:8000"
+    environment:
+      - CHROMA_DB_PATH=/data/chroma
+    volumes:
+      - chroma_data:/data
+
+volumes:
+  chroma_data:

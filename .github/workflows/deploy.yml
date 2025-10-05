@@ -1,0 +1,46 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Configurar Docker Buildx
+      uses: docker/setup-buildx-action@v2
+    
+    - name: Login to Container Registry
+      uses: docker/login-action@v2
+      with:
+        registry: ${{ secrets.REGISTRY_URL }}
+        username: ${{ secrets.REGISTRY_USERNAME }}
+        password: ${{ secrets.REGISTRY_PASSWORD }}
+    
+    - name: Construir y publicar imagen
+      uses: docker/build-push-action@v4
+      with:
+        context: .
+        push: true
+        tags: |
+          ${{ secrets.REGISTRY_URL }}/exoplanet-system:${{ github.sha }}
+          ${{ secrets.REGISTRY_URL }}/exoplanet-system:latest
+    
+    - name: Desplegar en Kubernetes
+      run: |
+        echo ${{ secrets.KUBECONFIG }} | base64 -d > kubeconfig
+        export KUBECONFIG=kubeconfig
+        
+        # Actualizar imagen en deployment
+        kubectl set image deployment/exoplanet-api \
+          exoplanet-api=${{ secrets.REGISTRY_URL }}/exoplanet-system:${{ github.sha }} \
+          -n exoplanet-system
+        
+        # Esperar que el rollout se complete
+        kubectl rollout status deployment/exoplanet-api -n exoplanet-system

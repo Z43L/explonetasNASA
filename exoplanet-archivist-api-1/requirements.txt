@@ -1,0 +1,7 @@
+FastAPI
+uvicorn
+requests
+psycopg2-binary
+redis
+chromadb
+python-dotenv

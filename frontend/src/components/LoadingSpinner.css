@@ -1,0 +1,79 @@
+.loading-spinner-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.loading-spinner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-spinner-inner {
+  width: 100%;
+  height: 100%;
+  border: 3px solid transparent;
+  border-top: 3px solid currentColor;
+  border-radius: 50%;
+  position: relative;
+}
+
+.loading-spinner-inner::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 3px solid transparent;
+  border-bottom: 3px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+
+.loading-message {
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  margin: 0;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Size variants */
+.small .loading-spinner {
+  width: 24px;
+  height: 24px;
+}
+
+.medium .loading-spinner {
+  width: 40px;
+  height: 40px;
+}
+
+.large .loading-spinner {
+  width: 64px;
+  height: 64px;
+}
+
+.small .loading-message {
+  font-size: 12px;
+}
+
+.large .loading-message {
+  font-size: 16px;
+}

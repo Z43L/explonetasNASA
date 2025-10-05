@@ -1,0 +1,14 @@
+system_requirements:
+  desarrollo:
+    sistema_operativo: "Ubuntu 20.04+ / macOS 11+ / Windows 10+"
+    procesador: "CPU x64 de 4+ núcleos"
+    memoria: "16 GB RAM mínimo"
+    almacenamiento: "50 GB de espacio libre"
+    python: "3.9, 3.10, o 3.11"
+
+  produccion:
+    sistema_operativo: "Ubuntu 22.04 LTS"
+    procesador: "CPU x64 de 8+ núcleos"
+    memoria: "32 GB RAM mínimo"
+    almacenamiento: "500 GB SSD"
+    python: "3.9 o 3.10"

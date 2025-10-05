@@ -1,0 +1,44 @@
+version: '3.8'
+
+# Configuración de desarrollo - servicios externos
+services:
+  chroma-dev:
+    image: chromadb/chroma:latest
+    container_name: exoplanet-chroma-dev
+    ports:
+      - "8001:8000"  # Puerto diferente para desarrollo
+    volumes:
+      - ./chroma_db_dev:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMISED_TELEMETRY=FALSE
+      - ALLOW_RESET=TRUE
+    networks:
+      - exoplanet-dev-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  redis-dev:
+    image: redis:7-alpine
+    container_name: exoplanet-redis-dev
+    ports:
+      - "6380:6379"  # Puerto diferente para desarrollo
+    networks:
+      - exoplanet-dev-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+networks:
+  exoplanet-dev-net:
+    driver: bridge
+
+volumes:
+  chroma_data_dev:
+    driver: local

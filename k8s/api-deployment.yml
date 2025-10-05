@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exoplanet-api
+  namespace: exoplanet-system
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: exoplanet-api
+  template:
+    metadata:
+      labels:
+        app: exoplanet-api
+    spec:
+      containers:
+      - name: exoplanet-api
+        image: nasa/exoplanet-api:1.0.0
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: exoplanet-system-config
+        - secretRef:
+            name: nasa-api-secret
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: logs-volume
+          mountPath: /app/logs
+      volumes:
+      - name: logs-volume
+        hostPath:
+          path: /var/log/exoplanet-system
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      serviceAccountName: exoplanet-sa

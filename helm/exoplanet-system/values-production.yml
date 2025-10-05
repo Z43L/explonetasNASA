@@ -1,0 +1,46 @@
+# Valores para el entorno de producción
+global:
+  environment: production
+  domain: exoplanet-system.nasa.gov
+
+api:
+  replicaCount: 3
+  image:
+    repository: nasa/exoplanet-api
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: LoadBalancer
+    port: 8080
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+
+vectorDb:
+  enabled: true
+  persistence:
+    enabled: true
+    size: 100Gi
+
+redis:
+  enabled: true
+  architecture: standalone
+
+postgresql:
+  enabled: true
+  auth:
+    username: "exoplanet_user"
+    password: "production_password"
+  persistence:
+    size: 50Gi
+
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true

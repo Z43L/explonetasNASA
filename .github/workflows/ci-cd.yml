@@ -1,0 +1,64 @@
+name: CI/CD Pipeline for Exoplanet Vector System
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  NASA_API_KEY: ${{ secrets.NASA_API_KEY }}
+  POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: exoplanet_dev
+          POSTGRES_USER: developer
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 3
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    
+    - name: Configurar Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Instalar dependencias
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio pytest-cov
+    
+    - name: Ejecutar pruebas
+      run: |
+        pytest tests/ -v --cov=src --cov-report=xml
+    
+    - name: Ejecutar pruebas de integración
+      run: |
+        python -m pytest tests/integration/ -v
+    
+    - name: Construir imagen Docker
+      run: |
+        docker build -t exoplanet-system:${{ github.sha }} .
+    
+    - name: Ejecutar análisis estático
+      run: |
+        pip install flake8 black mypy
+        flake8 src/ --max-line-length=100
+        black --check src/
+        mypy src/

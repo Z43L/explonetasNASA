@@ -1,0 +1,47 @@
+FROM python:3.9-slim
+
+# Establecer variables de entorno
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PIP_NO_CACHE_DIR=1
+
+# Instalar dependencias del sistema
+RUN apt-get update && apt-get install -y \
+    curl \
+    gnupg \
+    lsb-release \
+    && rm -rf /var/lib/apt/lists/*
+
+# Crear usuario no root
+RUN groupadd -r exoplanet && useradd -r -g exoplanet exoplanet
+
+# Crear directorio de la aplicación
+WORKDIR /app
+
+# Copiar requirements
+COPY requirements.txt .
+
+# Instalar dependencias Python
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copiar código de la aplicación
+COPY src/ ./src/
+COPY config/ ./config/
+COPY scripts/ ./scripts/
+
+# Crear directorios necesarios
+RUN mkdir -p /app/logs /app/data /app/chroma_db
+RUN chown -R exoplanet:exoplanet /app
+
+# Cambiar a usuario no root
+USER exoplanet
+
+# Exponer puerto
+EXPOSE 8000
+
+# Salud check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Comando de inicio
+CMD ["python", "src/main.py"]

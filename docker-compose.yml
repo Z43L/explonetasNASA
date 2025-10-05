@@ -1,0 +1,114 @@
+services:
+  vector-db:
+    image: chromadb/chroma:latest
+    container_name: exoplanet-chroma
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+      - ./logs:/chroma/logs
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMISED_TELEMETRY=FALSE
+      - ALLOW_RESET=TRUE
+    networks:
+      - exoplanet-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: exoplanet-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - exoplanet-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: exoplanet-api
+    ports:
+      - "8080:8080"
+    environment:
+      - VECTOR_DB_HOST=vector-db
+      - VECTOR_DB_PORT=8000
+      - REDIS_HOST=redis-cache
+      - REDIS_PORT=6379
+      - NASA_API_KEY=${NASA_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - ENVIRONMENT=production
+      - DEBUG=false
+    depends_on:
+      vector-db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+    networks:
+      - exoplanet-net
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./.env:/app/.env
+    env_file:
+      - .env
+    restart: unless-stopped
+    command: ["./entrypoint.sh"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: exoplanet-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-server
+    networks:
+      - exoplanet-net
+    restart: unless-stopped
+
+  postgres-db:
+    image: postgres:15
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=exoplanet_dev
+      - POSTGRES_USER=developer
+      - POSTGRES_PASSWORD=dev_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - exoplanet-net
+
+  data-pipeline:
+    build: .
+    environment:
+      - VECTOR_DB_HOST=vector-db
+      - VECTOR_DB_PORT=8000
+      - NASA_API_KEY=${NASA_API_KEY}
+    networks:
+      - exoplanet-net
+    depends_on:
+      - vector-db
+    command: ["python", "scripts/periodic_data_ingestion.py"]
+
+volumes:
+  chroma_data:
+  postgres_data:
+
+networks:
+  exoplanet-net:
+    driver: bridge

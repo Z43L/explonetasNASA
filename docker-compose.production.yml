@@ -1,0 +1,138 @@
+version: '3.8'
+
+services:
+  vector-db:
+    image: chromadb/chroma:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMISED_TELEMETRY=FALSE
+    networks:
+      - exoplanet-prod-net
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    ports:
+      - "8080:8080"
+    environment:
+      - VECTOR_DB_HOST=vector-db
+      - VECTOR_DB_PORT=8000
+      - NASA_API_KEY=${NASA_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ENVIRONMENT=production
+    depends_on:
+      vector-db:
+        condition: service_healthy
+    networks:
+      - exoplanet-prod-net
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  redis-cache:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - exoplanet-prod-net
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 10s
+
+  postgres-db:
+    image: postgres:15
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=exoplanet_prod
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - exoplanet-prod-net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  data-pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    environment:
+      - VECTOR_DB_HOST=vector-db
+      - VECTOR_DB_PORT=8000
+      - NASA_API_KEY=${NASA_API_KEY}
+      - ENVIRONMENT=production
+    networks:
+      - exoplanet-prod-net
+    depends_on:
+      - vector-db
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '0.5'
+        reservations:
+          memory: 1G
+          cpus: '0.25'
+    command: ["python", "scripts/daily_pipeline.py"]
+    restart: unless-stopped
+
+volumes:
+  chroma_data:
+    driver: local
+  postgres_data:
+    driver: local
+
+networks:
+  exoplanet-prod-net:
+    driver: bridge

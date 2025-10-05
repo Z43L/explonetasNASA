@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exoplanet-system-config
+  namespace: exoplanet-system
+data:
+  NASA_API_KEY: "${NASA_API_KEY}"
+  VECTOR_DB_URL: "http://chroma-db-service:8000"
+  REDIS_URL: "redis://redis-service:6379"
+  ENVIRONMENT: "production"
